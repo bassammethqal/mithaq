@@ -2,14 +2,13 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Plus, Archive, RotateCcw, Lock, Users, AlertCircle, Pencil, Check, X } from "lucide-react";
+import { Plus, Archive, RotateCcw, Lock, Users, AlertCircle, Pencil, Check, X, Trash2 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import type { WorshipCategory, WorshipFrequency } from "@/types/database";
 
 export interface AdminWorshipItem {
   id: string;
   title: string;
-  description: string | null;
   category: WorshipCategory;
   points: number;
   is_private: boolean;
@@ -38,6 +37,12 @@ const CATEGORY_LABELS: Record<WorshipCategory, string> = {
   other: "أخرى",
 };
 
+const FREQUENCY_LABELS: Record<WorshipFrequency, string> = {
+  daily: "يومية",
+  weekly: "أسبوعية",
+  custom: "مخصصة",
+};
+
 const DAYS_OF_WEEK = [
   { value: 0, label: "الأحد" },
   { value: 1, label: "الإثنين" },
@@ -57,7 +62,6 @@ export function AdminWorshipManager({
   const router = useRouter();
   const [worships, setWorships] = useState<AdminWorshipItem[]>(initialWorships);
   const [title, setTitle] = useState("");
-  const [description, setDescription] = useState("");
   const [category, setCategory] = useState<WorshipCategory>("fard");
   const [frequency, setFrequency] = useState<WorshipFrequency>("daily");
   const [selectedDays, setSelectedDays] = useState<number[]>([5]); // Friday default
@@ -71,10 +75,10 @@ export function AdminWorshipManager({
   // Edit state
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editTitle, setEditTitle] = useState("");
-  const [editDescription, setEditDescription] = useState("");
   const [editCategory, setEditCategory] = useState<WorshipCategory>("fard");
   const [editPoints, setEditPoints] = useState(10);
   const [editSaving, setEditSaving] = useState(false);
+  const [showArchived, setShowArchived] = useState(false);
 
   function toggleDay(day: number) {
     setSelectedDays((prev) =>
@@ -120,8 +124,7 @@ export function AdminWorshipManager({
       .from("worships")
       .insert({
         family_id: familyId,
-        title: trimmedTitle,
-        description: description.trim() || null,
+        title: title.trim(),
         category,
         type: "boolean",
         target_value: 1,
@@ -129,7 +132,7 @@ export function AdminWorshipManager({
         is_private: isPrivate,
         created_by: userId,
       })
-      .select("id, title, description, category, points, is_private, is_active")
+      .select("id, title, category, points, is_private, is_active")
       .single();
 
     if (worshipError || !newWorship) {
@@ -159,7 +162,6 @@ export function AdminWorshipManager({
       ...prev,
     ]);
     setTitle("");
-    setDescription("");
     setPoints(10);
     setIsPrivate(false);
     setAssignAll(true);
@@ -194,7 +196,6 @@ export function AdminWorshipManager({
     setError(null);
     setEditingId(item.id);
     setEditTitle(item.title);
-    setEditDescription(item.description ?? "");
     setEditCategory(item.category);
     setEditPoints(item.points);
   }
@@ -227,7 +228,6 @@ export function AdminWorshipManager({
       .from("worships")
       .update({
         title: trimmed,
-        description: editDescription.trim() || null,
         category: editCategory,
         points: editPoints,
       })
@@ -242,19 +242,38 @@ export function AdminWorshipManager({
     setWorships((prev) =>
       prev.map((w) =>
         w.id === id
-          ? {
-              ...w,
-              title: trimmed,
-              description: editDescription.trim() || null,
-              category: editCategory,
-              points: editPoints,
-            }
+          ? { ...w, title: trimmed, category: editCategory, points: editPoints }
           : w
       )
     );
     setEditingId(null);
     setEditSaving(false);
     router.refresh();
+  }
+
+  async function handleSoftDelete(item: AdminWorshipItem) {
+    if (
+      !window.confirm(
+        `هل أنت متأكد من حذف "${item.title}"؟ لن تتأثر النقاط والسجلات التاريخية السابقة.`
+      )
+    ) {
+      return;
+    }
+    const supabase = createClient();
+    const { error: delError } = await supabase
+      .from("worships")
+      .update({
+        is_active: false,
+        archived_at: new Date().toISOString(),
+      })
+      .eq("id", item.id);
+
+    if (!delError) {
+      setWorships((prev) =>
+        prev.map((w) => (w.id === item.id ? { ...w, is_active: false } : w))
+      );
+      router.refresh();
+    }
   }
 
   return (
@@ -304,19 +323,6 @@ export function AdminWorshipManager({
                 ))}
               </select>
             </div>
-          </div>
-
-          <div>
-            <label className="mb-1.5 block text-xs font-medium text-foreground">
-              فضل العبادة / الحث عليها (اختياري)
-            </label>
-            <input
-              type="text"
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              placeholder="مثال: ركعتا الفجر خير من الدنيا وما فيها"
-              className="w-full rounded-xl border border-border bg-background px-3.5 py-2.5 text-sm text-foreground outline-none focus:border-primary"
-            />
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2">
@@ -444,17 +450,29 @@ export function AdminWorshipManager({
 
       {/* Worships List */}
       <section className="rounded-3xl border border-border bg-surface p-6 shadow-xs">
-        <h2 className="mb-4 text-base font-bold text-primary">
-          قائمة عبادات العائلة ({worships.length})
-        </h2>
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-base font-bold text-primary">
+            قائمة عبادات العائلة ({worships.filter((w) => w.is_active).length})
+          </h2>
+          <button
+            type="button"
+            onClick={() => setShowArchived((s) => !s)}
+            className="text-xs font-medium text-muted hover:text-primary"
+          >
+            {showArchived ? "إخفاء المؤرشفة" : "عرض المؤرشفة"}
+          </button>
+        </div>
 
-        {worships.length === 0 ? (
+        {worships.filter((w) => (showArchived ? true : w.is_active)).length ===
+        0 ? (
           <p className="text-sm text-muted">
-            لم تتم إضافة عبادات بعد. أضف أول عبادة من النموذج أعلاه.
+            لا توجد عبادات نشطة حالياً. أضف عبادة جديدة من النموذج أعلاه.
           </p>
         ) : (
           <div className="divide-y divide-border">
-            {worships.map((item) => {
+            {worships
+              .filter((w) => (showArchived ? true : w.is_active))
+              .map((item) => {
               const isEditing = editingId === item.id;
 
               if (isEditing) {
@@ -489,13 +507,6 @@ export function AdminWorshipManager({
                         className="rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground outline-none focus:border-primary"
                       />
                     </div>
-                    <input
-                      type="text"
-                      value={editDescription}
-                      onChange={(e) => setEditDescription(e.target.value)}
-                      placeholder="فضل العبادة / الحث عليها (اختياري)"
-                      className="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground outline-none focus:border-primary"
-                    />
                     <div className="flex items-center gap-2">
                       <button
                         type="button"
@@ -545,6 +556,8 @@ export function AdminWorshipManager({
                     <div className="flex items-center gap-2 text-xs text-muted">
                       <span>{CATEGORY_LABELS[item.category]}</span>
                       <span>•</span>
+                      <span>{FREQUENCY_LABELS[item.frequency]}</span>
+                      <span>•</span>
                       <span>{item.points} نقطة</span>
                     </div>
                   </div>
@@ -579,6 +592,16 @@ export function AdminWorshipManager({
                         </>
                       )}
                     </button>
+                    {item.is_active && (
+                      <button
+                        type="button"
+                        onClick={() => void handleSoftDelete(item)}
+                        className="inline-flex items-center gap-1 rounded-xl border border-border bg-background px-3 py-1.5 text-xs font-medium text-muted transition-colors hover:border-warning hover:text-warning"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                        حذف
+                      </button>
+                    )}
                   </div>
                 </div>
               );
