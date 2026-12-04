@@ -151,6 +151,7 @@ export interface Database {
           id: string;
           family_id: string;
           title: string;
+          description: string | null;
           category: WorshipCategory;
           type: WorshipType;
           unit: string | null;
@@ -166,6 +167,7 @@ export interface Database {
           id?: string;
           family_id: string;
           title: string;
+          description?: string | null;
           category?: WorshipCategory;
           type?: WorshipType;
           unit?: string | null;
@@ -179,6 +181,7 @@ export interface Database {
         };
         Update: {
           title?: string;
+          description?: string | null;
           category?: WorshipCategory;
           type?: WorshipType;
           unit?: string | null;

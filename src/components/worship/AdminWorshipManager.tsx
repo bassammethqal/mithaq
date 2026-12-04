@@ -9,6 +9,7 @@ import type { WorshipCategory, WorshipFrequency } from "@/types/database";
 export interface AdminWorshipItem {
   id: string;
   title: string;
+  description: string | null;
   category: WorshipCategory;
   points: number;
   is_private: boolean;
@@ -56,6 +57,7 @@ export function AdminWorshipManager({
   const router = useRouter();
   const [worships, setWorships] = useState<AdminWorshipItem[]>(initialWorships);
   const [title, setTitle] = useState("");
+  const [description, setDescription] = useState("");
   const [category, setCategory] = useState<WorshipCategory>("fard");
   const [frequency, setFrequency] = useState<WorshipFrequency>("daily");
   const [selectedDays, setSelectedDays] = useState<number[]>([5]); // Friday default
@@ -69,6 +71,7 @@ export function AdminWorshipManager({
   // Edit state
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editTitle, setEditTitle] = useState("");
+  const [editDescription, setEditDescription] = useState("");
   const [editCategory, setEditCategory] = useState<WorshipCategory>("fard");
   const [editPoints, setEditPoints] = useState(10);
   const [editSaving, setEditSaving] = useState(false);
@@ -117,7 +120,8 @@ export function AdminWorshipManager({
       .from("worships")
       .insert({
         family_id: familyId,
-        title: title.trim(),
+        title: trimmedTitle,
+        description: description.trim() || null,
         category,
         type: "boolean",
         target_value: 1,
@@ -125,7 +129,7 @@ export function AdminWorshipManager({
         is_private: isPrivate,
         created_by: userId,
       })
-      .select("id, title, category, points, is_private, is_active")
+      .select("id, title, description, category, points, is_private, is_active")
       .single();
 
     if (worshipError || !newWorship) {
@@ -155,6 +159,7 @@ export function AdminWorshipManager({
       ...prev,
     ]);
     setTitle("");
+    setDescription("");
     setPoints(10);
     setIsPrivate(false);
     setAssignAll(true);
@@ -189,6 +194,7 @@ export function AdminWorshipManager({
     setError(null);
     setEditingId(item.id);
     setEditTitle(item.title);
+    setEditDescription(item.description ?? "");
     setEditCategory(item.category);
     setEditPoints(item.points);
   }
@@ -221,6 +227,7 @@ export function AdminWorshipManager({
       .from("worships")
       .update({
         title: trimmed,
+        description: editDescription.trim() || null,
         category: editCategory,
         points: editPoints,
       })
@@ -235,7 +242,13 @@ export function AdminWorshipManager({
     setWorships((prev) =>
       prev.map((w) =>
         w.id === id
-          ? { ...w, title: trimmed, category: editCategory, points: editPoints }
+          ? {
+              ...w,
+              title: trimmed,
+              description: editDescription.trim() || null,
+              category: editCategory,
+              points: editPoints,
+            }
           : w
       )
     );
@@ -291,6 +304,19 @@ export function AdminWorshipManager({
                 ))}
               </select>
             </div>
+          </div>
+
+          <div>
+            <label className="mb-1.5 block text-xs font-medium text-foreground">
+              فضل العبادة / الحث عليها (اختياري)
+            </label>
+            <input
+              type="text"
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="مثال: ركعتا الفجر خير من الدنيا وما فيها"
+              className="w-full rounded-xl border border-border bg-background px-3.5 py-2.5 text-sm text-foreground outline-none focus:border-primary"
+            />
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2">
@@ -463,6 +489,13 @@ export function AdminWorshipManager({
                         className="rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground outline-none focus:border-primary"
                       />
                     </div>
+                    <input
+                      type="text"
+                      value={editDescription}
+                      onChange={(e) => setEditDescription(e.target.value)}
+                      placeholder="فضل العبادة / الحث عليها (اختياري)"
+                      className="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground outline-none focus:border-primary"
+                    />
                     <div className="flex items-center gap-2">
                       <button
                         type="button"

@@ -47,7 +47,7 @@ async function ManageWorshipsContent({
 
   const { data: worshipsData } = await supabase
     .from("worships")
-    .select("id, title, category, points, is_private, is_active")
+    .select("id, title, description, category, points, is_private, is_active")
     .eq("family_id", activeMembership.family_id)
     .order("created_at", { ascending: false });
 

@@ -24,6 +24,7 @@ import type { WorshipCategory } from "@/types/database";
 export interface DailyWorshipItem {
   id: string;
   title: string;
+  description?: string | null;
   category: WorshipCategory;
   points: number;
   is_private: boolean;
@@ -385,6 +386,11 @@ export function DailyWorshipsChecklist({
                       </span>
                     )}
                   </div>
+                  {worship.description && (
+                    <p className="text-xs text-secondary/90">
+                      {worship.description}
+                    </p>
+                  )}
                   <div className="flex items-center gap-2 text-xs text-muted">
                     <span>{CATEGORY_LABELS[worship.category]}</span>
                     <span>•</span>

@@ -141,7 +141,7 @@ async function DashboardContent({
   // Fetch active worships for family
   const { data: worshipsData } = await supabase
     .from("worships")
-    .select("id, title, category, points, is_private")
+    .select("id, title, description, category, points, is_private")
     .eq("family_id", activeFamily.id)
     .eq("is_active", true)
     .order("created_at", { ascending: true });
