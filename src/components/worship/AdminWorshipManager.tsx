@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Plus, Archive, RotateCcw, Lock, Users, AlertCircle } from "lucide-react";
+import { Plus, Archive, RotateCcw, Lock, Users, AlertCircle, Pencil, Check, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import type { WorshipCategory, WorshipFrequency } from "@/types/database";
 
@@ -66,6 +66,13 @@ export function AdminWorshipManager({
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
+  // Edit state
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editTitle, setEditTitle] = useState("");
+  const [editCategory, setEditCategory] = useState<WorshipCategory>("fard");
+  const [editPoints, setEditPoints] = useState(10);
+  const [editSaving, setEditSaving] = useState(false);
+
   function toggleDay(day: number) {
     setSelectedDays((prev) =>
       prev.includes(day) ? prev.filter((d) => d !== day) : [...prev, day]
@@ -83,6 +90,20 @@ export function AdminWorshipManager({
   async function handleCreateWorship(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
+
+    const trimmedTitle = title.trim();
+    if (!trimmedTitle) {
+      setError("يرجى إدخال اسم العبادة.");
+      return;
+    }
+
+    const isDuplicate = worships.some(
+      (w) => w.title.trim().toLowerCase() === trimmedTitle.toLowerCase()
+    );
+    if (isDuplicate) {
+      setError("توجد عبادة بنفس هذا الاسم مسبقاً في العائلة.");
+      return;
+    }
 
     if (points < 1 || points > 50) {
       setError("النقاط يجب أن تكون بين 1 و 50 نقطة.");
@@ -162,6 +183,65 @@ export function AdminWorshipManager({
       );
       router.refresh();
     }
+  }
+
+  function startEdit(item: AdminWorshipItem) {
+    setError(null);
+    setEditingId(item.id);
+    setEditTitle(item.title);
+    setEditCategory(item.category);
+    setEditPoints(item.points);
+  }
+
+  async function handleSaveEdit(id: string) {
+    setError(null);
+    const trimmed = editTitle.trim();
+    if (!trimmed) {
+      setError("يرجى إدخال اسم العبادة.");
+      return;
+    }
+
+    const isDuplicate = worships.some(
+      (w) =>
+        w.id !== id && w.title.trim().toLowerCase() === trimmed.toLowerCase()
+    );
+    if (isDuplicate) {
+      setError("توجد عبادة أخرى بنفس هذا الاسم في العائلة.");
+      return;
+    }
+
+    if (editPoints < 1 || editPoints > 50) {
+      setError("النقاط يجب أن تكون بين 1 و 50 نقطة.");
+      return;
+    }
+
+    setEditSaving(true);
+    const supabase = createClient();
+    const { error: updateError } = await supabase
+      .from("worships")
+      .update({
+        title: trimmed,
+        category: editCategory,
+        points: editPoints,
+      })
+      .eq("id", id);
+
+    if (updateError) {
+      setError(updateError.message || "تعذر تعديل العبادة.");
+      setEditSaving(false);
+      return;
+    }
+
+    setWorships((prev) =>
+      prev.map((w) =>
+        w.id === id
+          ? { ...w, title: trimmed, category: editCategory, points: editPoints }
+          : w
+      )
+    );
+    setEditingId(null);
+    setEditSaving(false);
+    router.refresh();
   }
 
   return (
@@ -348,59 +428,128 @@ export function AdminWorshipManager({
           </p>
         ) : (
           <div className="divide-y divide-border">
-            {worships.map((item) => (
-              <div
-                key={item.id}
-                className="flex flex-wrap items-center justify-between gap-3 py-3.5"
-              >
-                <div className="space-y-1">
+            {worships.map((item) => {
+              const isEditing = editingId === item.id;
+
+              if (isEditing) {
+                return (
+                  <div key={item.id} className="space-y-3 py-4">
+                    <div className="grid gap-3 sm:grid-cols-3">
+                      <input
+                        type="text"
+                        value={editTitle}
+                        onChange={(e) => setEditTitle(e.target.value)}
+                        className="rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground outline-none focus:border-primary"
+                      />
+                      <select
+                        value={editCategory}
+                        onChange={(e) =>
+                          setEditCategory(e.target.value as WorshipCategory)
+                        }
+                        className="rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground outline-none focus:border-primary"
+                      >
+                        {Object.entries(CATEGORY_LABELS).map(([key, label]) => (
+                          <option key={key} value={key}>
+                            {label}
+                          </option>
+                        ))}
+                      </select>
+                      <input
+                        type="number"
+                        min={1}
+                        max={50}
+                        value={editPoints}
+                        onChange={(e) => setEditPoints(Number(e.target.value))}
+                        className="rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground outline-none focus:border-primary"
+                      />
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={editSaving}
+                        onClick={() => void handleSaveEdit(item.id)}
+                        className="inline-flex items-center gap-1 rounded-xl bg-primary px-3.5 py-1.5 text-xs font-semibold text-white disabled:opacity-60"
+                      >
+                        <Check className="h-3.5 w-3.5" />
+                        {editSaving ? "جاري الحفظ..." : "حفظ"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setEditingId(null)}
+                        className="inline-flex items-center gap-1 rounded-xl border border-border bg-background px-3.5 py-1.5 text-xs font-medium text-muted hover:text-foreground"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                        إلغاء
+                      </button>
+                    </div>
+                  </div>
+                );
+              }
+
+              return (
+                <div
+                  key={item.id}
+                  className="flex flex-wrap items-center justify-between gap-3 py-3.5"
+                >
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-2">
+                      <span
+                        className={`text-sm font-semibold ${
+                          item.is_active
+                            ? "text-foreground"
+                            : "text-muted line-through"
+                        }`}
+                      >
+                        {item.title}
+                      </span>
+                      {item.is_private && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-secondary/10 px-2 py-0.5 text-[11px] font-medium text-secondary">
+                          <Lock className="h-3 w-3" />
+                          خاصة
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-2 text-xs text-muted">
+                      <span>{CATEGORY_LABELS[item.category]}</span>
+                      <span>•</span>
+                      <span>{item.points} نقطة</span>
+                    </div>
+                  </div>
+
                   <div className="flex items-center gap-2">
-                    <span
-                      className={`text-sm font-semibold ${
+                    <button
+                      type="button"
+                      onClick={() => startEdit(item)}
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-background px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:border-primary"
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                      تعديل
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleToggleActive(item)}
+                      className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium transition-colors ${
                         item.is_active
-                          ? "text-foreground"
-                          : "text-muted line-through"
+                          ? "border-border bg-background text-muted hover:text-foreground"
+                          : "border-success/30 bg-success/10 text-success"
                       }`}
                     >
-                      {item.title}
-                    </span>
-                    {item.is_private && (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-secondary/10 px-2 py-0.5 text-[11px] font-medium text-secondary">
-                        <Lock className="h-3 w-3" />
-                        خاصة
-                      </span>
-                    )}
-                  </div>
-                  <div className="flex items-center gap-2 text-xs text-muted">
-                    <span>{CATEGORY_LABELS[item.category]}</span>
-                    <span>•</span>
-                    <span>{item.points} نقطة</span>
+                      {item.is_active ? (
+                        <>
+                          <Archive className="h-3.5 w-3.5" />
+                          أرشفة
+                        </>
+                      ) : (
+                        <>
+                          <RotateCcw className="h-3.5 w-3.5" />
+                          إعادة تفعيل
+                        </>
+                      )}
+                    </button>
                   </div>
                 </div>
-
-                <button
-                  type="button"
-                  onClick={() => handleToggleActive(item)}
-                  className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium transition-colors ${
-                    item.is_active
-                      ? "border-border bg-background text-muted hover:text-foreground"
-                      : "border-success/30 bg-success/10 text-success"
-                  }`}
-                >
-                  {item.is_active ? (
-                    <>
-                      <Archive className="h-3.5 w-3.5" />
-                      أرشفة
-                    </>
-                  ) : (
-                    <>
-                      <RotateCcw className="h-3.5 w-3.5" />
-                      إعادة تفعيل
-                    </>
-                  )}
-                </button>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </section>
