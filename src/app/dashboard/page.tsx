@@ -251,7 +251,7 @@ async function DashboardContent({
               {invite.code}
             </p>
           </div>
-          <CopyInviteButton code={invite.code} />
+          <CopyInviteButton code={invite.code} familyName={activeFamily.name} />
         </section>
       )}
 

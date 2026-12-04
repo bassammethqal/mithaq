@@ -5,13 +5,30 @@ import { useRouter } from "next/navigation";
 import { Check, Copy, LogOut } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 
-export function CopyInviteButton({ code }: { code: string }) {
+export function CopyInviteButton({
+  code,
+  familyName,
+}: {
+  code: string;
+  familyName?: string;
+}) {
   const [copied, setCopied] = useState(false);
 
   async function handleCopy() {
-    await navigator.clipboard.writeText(code);
+    const joinUrl = `${window.location.origin}/families/join?code=${code}`;
+    const familyLabel = familyName ? `«${familyName}»` : "عائلتنا";
+    const message = [
+      "السلام عليكم ورحمة الله وبركاته 🌿",
+      `ندعوك للانضمام إلى ${familyLabel} في تطبيق «ميثاق» لمتابعة العبادات اليومية والمنافسة الإيمانية.`,
+      "",
+      `🔗 رابط الانضمام المباشر:\n${joinUrl}`,
+      "",
+      `🔑 رمز الدعوة: ${code}`,
+    ].join("\n");
+
+    await navigator.clipboard.writeText(message);
     setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    setTimeout(() => setCopied(false), 2500);
   }
 
   return (
@@ -23,12 +40,12 @@ export function CopyInviteButton({ code }: { code: string }) {
       {copied ? (
         <>
           <Check className="h-3.5 w-3.5 text-success" />
-          تم النسخ
+          تم نسخ الدعوة
         </>
       ) : (
         <>
           <Copy className="h-3.5 w-3.5" />
-          نسخ رمز الدعوة
+          نسخ رسالة الدعوة
         </>
       )}
     </button>

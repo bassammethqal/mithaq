@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { KeyRound, ArrowRight, AlertCircle } from "lucide-react";
@@ -11,6 +11,14 @@ export default function JoinFamilyPage() {
   const [code, setCode] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const urlCode = params.get("code");
+    if (urlCode) {
+      void Promise.resolve().then(() => setCode(urlCode.toUpperCase()));
+    }
+  }, []);
 
   async function handleJoin(e: React.FormEvent) {
     e.preventDefault();
